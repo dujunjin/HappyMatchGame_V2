@@ -12,7 +12,7 @@ Unity：2022.3.62f3c1
 ## 自动化证据
 
 - 基线：替换前 EditMode 49/49 通过。
-- 最终 EditMode：56/56 通过，0 failed，结果文件 `Artifacts/AssetAcceptance/editmode-results.xml`。
+- 最终 EditMode：57/57 通过，0 failed，结果文件 `Artifacts/AssetAcceptance/editmode-results.xml`。
 - 编译：Unity 批处理退出码 0，未出现 `error CS`。
 - 构建：`HappyMatchAcceptanceBuild.BuildMac` 成功，构建日志包含 `[HappyMatchAcceptanceBuild] built`。
 - 运行：窗口化 Metal Player 写出 `acceptance-complete.txt`，并生成 `initial.png`、`specials.png`、`target-flight.png`、`special-action.png`、`victory.png`。
@@ -23,13 +23,13 @@ Unity：2022.3.62f3c1
 - 初始画面：顶部为指定奶油目标栏与橙色行李箱图标；棋盘显示红帽、黄帽、蓝垫、绿叶和 33 个橙色行李箱。
 - 特殊道具：火箭、`BOOM` 炸弹和三叶螺旋桨均显示指定图片，触发清行/范围/追踪效果。
 - 目标反馈：行李箱按弧线飞向目标栏，显示计数从 33 递减到 0。
-- 胜利演出：棋盘退场，Poetsen One `Great!` 出现，指定橙色行李箱放大并伴随光效、烟花与纸屑，随后显示 Retry/Replay。
+- 胜利演出：棋盘退场，Poetsen One `Great!` 出现，指定橙色行李箱放大；彩带与烟花从箱体左右两侧交替释放，中央继续喷出宝石与纸屑，随后显示 Retry/Replay。
 - 未发现缺图、旧礼物目标图标、旧木质宝箱、越界、控制台或桌面内容泄露。
 
 ## Demo 录屏
 
 - 文件：`~/Desktop/HappyMatchGame-指定资源版-Demo.mp4`
-- 时长：12.113 秒
+- 时长：14.920 秒
 - 视频：H.264，820×1022，60 FPS，yuv420p
 - 音频：AAC，48 kHz，双声道
 - 黑帧检测：无连续黑帧区间
