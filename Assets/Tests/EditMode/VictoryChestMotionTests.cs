@@ -78,6 +78,20 @@ public class VictoryChestMotionTests
     }
 
     [Test]
+    public void CelebrationOrigins_AreSymmetricOnSuitcaseSides()
+    {
+        Vector3 center = new Vector3(2f, -0.35f, 0f);
+        VictoryChestMotion.CelebrationOrigins origins = VictoryChestMotion.GetCelebrationOrigins(center);
+
+        Assert.AreEqual(center.x - 1.35f, origins.left.x, 0.0001f);
+        Assert.AreEqual(center.x + 1.35f, origins.right.x, 0.0001f);
+        Assert.AreEqual(center.y + 0.10f, origins.left.y, 0.0001f);
+        Assert.AreEqual(origins.left.y, origins.right.y, 0.0001f);
+        Assert.AreEqual(center.z, origins.left.z, 0.0001f);
+        Assert.AreEqual(center.z, origins.right.z, 0.0001f);
+    }
+
+    [Test]
     public void RadialGlow_HasBrightCenterAndTransparentCorners()
     {
         Sprite sprite = SpriteGenerator.CreateRadialGlowSprite(new Color(1f, 0.75f, 0.2f), 32);

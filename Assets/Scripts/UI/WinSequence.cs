@@ -194,9 +194,12 @@ public class WinSequence : MonoBehaviour
         // Phase 1: seal-break (lid lift + beam + tremor + sparks + snap + shockwave).
         yield return LiftLid(mouth);
 
-        // Phase 2: bloom (fireworks + spiral ribbons), concurrent.
-        StartCoroutine(FireworksBloom(mouth, 4));
-        StartCoroutine(RibbonsSpiral(mouth, 8));
+        // Phase 2: bloom from two symmetric suitcase-side emitters. The
+        // central mouth remains reserved for light, sparks and treasure.
+        VictoryChestMotion.CelebrationOrigins sideOrigins =
+            VictoryChestMotion.GetCelebrationOrigins(chest.transform.position);
+        StartCoroutine(FireworksBloom(sideOrigins, 4));
+        StartCoroutine(RibbonsSpiral(sideOrigins, 8));
         StartCoroutine(CameraShake(0.22f));
 
         // Phase 3: treasure surge, overlapping phase 2's tail.
@@ -362,7 +365,7 @@ public class WinSequence : MonoBehaviour
 
     // --- Phase 2: bloom (chrysanthemum fireworks + spiral ribbons) ---
 
-    private IEnumerator FireworksBloom(Vector3 origin, int count)
+    private IEnumerator FireworksBloom(VictoryChestMotion.CelebrationOrigins origins, int count)
     {
         Color[] palette = new Color[] {
             new Color(1f, 0.8f, 0.2f),  // gold
@@ -372,7 +375,13 @@ public class WinSequence : MonoBehaviour
         };
         for (int i = 0; i < count; i++)
         {
-            Vector3 apex = origin + new Vector3(Random.Range(-1.6f, 1.6f), Random.Range(2.5f, 3.5f), 0f);
+            bool fromLeft = i % 2 == 0;
+            Vector3 origin = fromLeft ? origins.left : origins.right;
+            float outward = fromLeft ? -1f : 1f;
+            Vector3 apex = origin + new Vector3(
+                outward * Random.Range(0.35f, 1.45f),
+                Random.Range(2.5f, 3.5f),
+                0f);
             Color c = palette[Random.Range(0, palette.Length)];
             StartCoroutine(ChrysanthemumBurst(origin, apex, c));
             if (i < count - 1) yield return new WaitForSeconds(0.08f);
@@ -467,7 +476,7 @@ public class WinSequence : MonoBehaviour
         if (go != null) { _spawned.Remove(go); Destroy(go); }
     }
 
-    private IEnumerator RibbonsSpiral(Vector3 origin, int count)
+    private IEnumerator RibbonsSpiral(VictoryChestMotion.CelebrationOrigins origins, int count)
     {
         Color[] palette = new Color[] {
             new Color(0.9f, 0.3f, 0.4f), new Color(0.95f, 0.75f, 0.3f),
@@ -475,12 +484,15 @@ public class WinSequence : MonoBehaviour
         };
         for (int i = 0; i < count; i++)
         {
-            StartCoroutine(RibbonSpiral(origin, palette[Random.Range(0, palette.Length)]));
+            bool fromLeft = i % 2 == 0;
+            Vector3 origin = fromLeft ? origins.left : origins.right;
+            float outward = fromLeft ? -1f : 1f;
+            StartCoroutine(RibbonSpiral(origin, outward, palette[Random.Range(0, palette.Length)]));
             if (i < count - 1) yield return new WaitForSeconds(0.04f);
         }
     }
 
-    private IEnumerator RibbonSpiral(Vector3 origin, Color color)
+    private IEnumerator RibbonSpiral(Vector3 origin, float outward, Color color)
     {
         GameObject go = new GameObject("Ribbon");
         SpriteRenderer sr = go.AddComponent<SpriteRenderer>();
@@ -492,7 +504,7 @@ public class WinSequence : MonoBehaviour
         go.transform.rotation = Quaternion.Euler(0f, 0f, Random.Range(0f, 360f));
         _spawned.Add(go);
 
-        Vector3 vel = new Vector3(Random.Range(-1.2f, 1.2f), Random.Range(3.5f, 5f), 0f);
+        Vector3 vel = new Vector3(outward * Random.Range(0.8f, 1.8f), Random.Range(3.5f, 5f), 0f);
         float spin = Random.Range(-360f, 360f);
         float phase = Random.Range(0f, 6.28f);
         float life = 1.8f;
