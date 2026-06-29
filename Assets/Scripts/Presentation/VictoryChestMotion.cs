@@ -9,6 +9,20 @@ public static class VictoryChestMotion
     public const float OpeningDuration = 0.76f;
     public const float RetryButtonY = -212f;
     public const float ReplayButtonY = -268f;
+    public const float SideBurstHorizontalOffset = 1.35f;
+    public const float SideBurstVerticalOffset = 0.10f;
+
+    public readonly struct CelebrationOrigins
+    {
+        public readonly Vector3 left;
+        public readonly Vector3 right;
+
+        public CelebrationOrigins(Vector3 left, Vector3 right)
+        {
+            this.left = left;
+            this.right = right;
+        }
+    }
 
     public readonly struct Weights
     {
@@ -31,6 +45,13 @@ public static class VictoryChestMotion
     public static float NormalizedProgress(float elapsed)
     {
         return Mathf.Clamp01(elapsed / OpeningDuration);
+    }
+
+    public static CelebrationOrigins GetCelebrationOrigins(Vector3 center)
+    {
+        return new CelebrationOrigins(
+            center + new Vector3(-SideBurstHorizontalOffset, SideBurstVerticalOffset, 0f),
+            center + new Vector3(SideBurstHorizontalOffset, SideBurstVerticalOffset, 0f));
     }
 
     public static Weights Evaluate(float progress)
