@@ -24,3 +24,6 @@
 *.tlog
 .ipynb_checkpoints
 /tmp/
+
+# Local screen recordings (portfolio MP4 is tracked under Artifacts)
+/*.mov
