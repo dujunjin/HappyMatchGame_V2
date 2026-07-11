@@ -53,4 +53,3 @@ README 不夸大为商业成品或移动端真机项目，也不声称占位背�
 ## 发布策略
 
 在隔离分支完成实现与验证后，将提交快进合并回本地 `main`。发布前再次核对 `gh` 账号为 `dujunjin`、目标远端为 `HappyMatchGame_V2`、远端 `main` 未发生意外变化，并运行显式 dry-run。最终只执行 `git push v2 main:main`，不使用 `--force`、`--mirror` 或包含隐藏 refs 的 refspec。推送后以远端 SHA 和 GitHub 仓库状态作为完成证据。
-
