@@ -6,11 +6,15 @@ using System.Collections;
 /// </summary>
 public class BoardInput : MonoBehaviour
 {
+    [SerializeField, Min(0f)] private float dragThresholdPixels = 18f;
+
     private BoardController _board;
     private SwapHandler _swapHandler;
     private GameManager _gameManager;
 
     private (int row, int col)? _selectedCell;
+    private readonly PointerGestureState _pointerGesture = new PointerGestureState();
+    private (int row, int col)? _pointerDownCell;
 
     public void Init(BoardController board, SwapHandler swapHandler, GameManager gameManager)
     {
@@ -21,46 +25,96 @@ public class BoardInput : MonoBehaviour
 
     private void Update()
     {
-        if (_gameManager == null || _swapHandler == null) return;
-        if (_gameManager.Flow == null) return;
+        if (_gameManager == null || _swapHandler == null || _gameManager.Flow == null) return;
 
         // Input gate: only during Idle/Selecting. Delegated to FlowController
         // so animation states (Swapping/Clearing/Falling/Refilling/GameOver)
         // uniformly reject ordinary input.
         if (!_gameManager.Flow.CanAcceptInput)
+        {
+            CancelPointer();
             return;
-
-        if (Input.GetMouseButtonDown(0))
-        {
-            HandleClick();
         }
 
-        if (Input.GetMouseButton(0))
+        if (Input.GetMouseButtonDown(0)) BeginPointer();
+        if (Input.GetMouseButton(0)) UpdatePointerDrag();
+        if (Input.GetMouseButtonUp(0)) EndPointer();
+    }
+
+    private void BeginPointer()
+    {
+        _pointerGesture.Press(Input.mousePosition);
+        _pointerDownCell = CellAtScreenPosition(Input.mousePosition);
+    }
+
+    private void UpdatePointerDrag()
+    {
+        if (!_pointerGesture.IsPressed) return;
+
+        _pointerGesture.TryStartDrag(Input.mousePosition, dragThresholdPixels);
+        if (!_pointerGesture.IsDragging || !_pointerDownCell.HasValue) return;
+
+        var target = CellAtScreenPosition(Input.mousePosition);
+        if (!target.HasValue) return;
+
+        var source = _pointerDownCell.Value;
+        if (!IsAdjacent(source.row, source.col, target.Value.row, target.Value.col)) return;
+
+        CellData sourceCell = _board.Cells[source.row, source.col];
+        CellData targetCell = _board.Cells[target.Value.row, target.Value.col];
+        if (sourceCell.IsEmpty || sourceCell.elementType == ElementType.Suitcase) return;
+        if (targetCell.IsEmpty || targetCell.elementType == ElementType.Suitcase) return;
+
+        if (_selectedCell.HasValue)
         {
-            HandleDrag();
+            HighlightCell(_selectedCell.Value.row, _selectedCell.Value.col, false);
+            _selectedCell = null;
         }
 
-        if (Input.GetMouseButtonUp(0))
+        CancelPointer();
+
+        if (_gameManager.comboHandler != null &&
+            _gameManager.comboHandler.IsCombo(source.row, source.col, target.Value.row, target.Value.col))
         {
-            _isDragging = false;
+            StartCoroutine(ExecuteCombo(source.row, source.col, target.Value.row, target.Value.col));
+        }
+        else
+        {
+            StartCoroutine(ExecuteSwap(source.row, source.col, target.Value.row, target.Value.col));
         }
     }
 
-    private bool _isDragging;
-    private (int row, int col)? _dragSource;
-
-    private void HandleClick()
+    private void EndPointer()
     {
-        Vector3 worldPos = Camera.main.ScreenToWorldPoint(Input.mousePosition);
-        worldPos.z = 0;
+        bool wasTap = _pointerGesture.Release();
+        var cell = _pointerDownCell;
+        _pointerDownCell = null;
 
+        if (!wasTap) return;
+        if (cell.HasValue) HandleClick(cell.Value);
+        else Deselect();
+    }
+
+    private void CancelPointer()
+    {
+        _pointerGesture.Cancel();
+        _pointerDownCell = null;
+    }
+
+    private (int row, int col)? CellAtScreenPosition(Vector3 screenPosition)
+    {
+        Camera camera = Camera.main;
+        if (camera == null) return null;
+
+        Vector3 worldPos = camera.ScreenToWorldPoint(screenPosition);
+        worldPos.z = 0f;
         var cell = _board.WorldToGrid(worldPos);
-        if (!Helper.IsInBounds(cell.row, cell.col, _board.Rows, _board.Cols))
-        {
-            Deselect();
-            return;
-        }
+        if (!Helper.IsInBounds(cell.row, cell.col, _board.Rows, _board.Cols)) return null;
+        return cell;
+    }
 
+    private void HandleClick((int row, int col) cell)
+    {
         if (_board.Cells[cell.row, cell.col].IsEmpty) return;
         // Suitcases are not player-movable: tapping one just clears any
         // current selection (you can only clear suitcases by matching next
@@ -78,91 +132,26 @@ public class BoardInput : MonoBehaviour
             _gameManager.SetState(GameState.Selecting);
             _gameManager.Audio?.Play(AudioCatalog.Event.UiClick);
             HighlightCell(cell.row, cell.col, true);
+            return;
         }
-        else
+
+        var previous = _selectedCell.Value;
+        if (previous.row == cell.row && previous.col == cell.col)
         {
-            var prev = _selectedCell.Value;
-
-            if (prev.row == cell.row && prev.col == cell.col)
-            {
-                Deselect();
-                return;
-            }
-
-            if (IsAdjacent(prev.row, prev.col, cell.row, cell.col))
-            {
-                HighlightCell(prev.row, prev.col, false);
-                _selectedCell = null;
-                StartCoroutine(ExecuteSwap(prev.row, prev.col, cell.row, cell.col));
-            }
-            else
-            {
-                HighlightCell(prev.row, prev.col, false);
-                _selectedCell = cell;
-                HighlightCell(cell.row, cell.col, true);
-            }
+            Deselect();
+            return;
         }
-    }
 
-    private void HandleDrag()
-    {
-        if (_isDragging && _dragSource.HasValue)
+        HighlightCell(previous.row, previous.col, false);
+        if (IsAdjacent(previous.row, previous.col, cell.row, cell.col))
         {
-            Vector3 worldPos = Camera.main.ScreenToWorldPoint(Input.mousePosition);
-            worldPos.z = 0;
-            var target = _board.WorldToGrid(worldPos);
-
-            if (Helper.IsInBounds(target.row, target.col, _board.Rows, _board.Cols) &&
-                IsAdjacent(_dragSource.Value.row, _dragSource.Value.col, target.row, target.col))
-            {
-                int sr = _dragSource.Value.row, sc = _dragSource.Value.col;
-                int tr = target.row, tc = target.col;
-                _isDragging = false;
-                _dragSource = null;
-
-                // Suitcases are immovable: never swap onto one.
-                if (_board.Cells[tr, tc].elementType == ElementType.Suitcase)
-                    return;
-
-                // Special × special drag → combo; everything else → normal swap.
-                if (_gameManager.comboHandler != null &&
-                    _gameManager.comboHandler.IsCombo(sr, sc, tr, tc))
-                {
-                    StartCoroutine(ExecuteCombo(sr, sc, tr, tc));
-                }
-                else
-                {
-                    StartCoroutine(ExecuteSwap(sr, sc, tr, tc));
-                }
-            }
+            _selectedCell = null;
+            StartCoroutine(ExecuteSwap(previous.row, previous.col, cell.row, cell.col));
+            return;
         }
-        else if (!_isDragging && Input.GetMouseButton(0))
-        {
-            Vector3 worldPos = Camera.main.ScreenToWorldPoint(Input.mousePosition);
-            worldPos.z = 0;
-            var cell = _board.WorldToGrid(worldPos);
 
-            // Allow dragging from any non-empty cell, INCLUDING specials, so the
-            // player can drag a special onto an adjacent special to combo.
-            // Suitcases are excluded — they are not player-movable.
-            if (Helper.IsInBounds(cell.row, cell.col, _board.Rows, _board.Cols) &&
-                !_board.Cells[cell.row, cell.col].IsEmpty &&
-                _board.Cells[cell.row, cell.col].elementType != ElementType.Suitcase)
-            {
-                // If we have a selection, start drag from selected cell
-                if (_selectedCell.HasValue)
-                {
-                    _dragSource = _selectedCell.Value;
-                    HighlightCell(_selectedCell.Value.row, _selectedCell.Value.col, false);
-                    _selectedCell = null;
-                }
-                else
-                {
-                    _dragSource = cell;
-                }
-                _isDragging = true;
-            }
-        }
+        _selectedCell = cell;
+        HighlightCell(cell.row, cell.col, true);
     }
 
     private void Deselect()
